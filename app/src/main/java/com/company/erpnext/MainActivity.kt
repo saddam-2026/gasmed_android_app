@@ -2,8 +2,8 @@ package com.company.erpnext
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
-import android.util.Patterns
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -26,6 +26,10 @@ import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val ALLOWED_HOST = "82.114.181.150"
+    }
+
     private lateinit var store: SecureCredentialsStore
     private lateinit var loginContainer: ScrollView
     private lateinit var webContainer: LinearLayout
@@ -37,7 +41,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etPassword: EditText
     private lateinit var cbConsent: CheckBox
 
-    private var activeBaseUrl: String = ""
     private var pendingUser: String = ""
     private var pendingPass: String = ""
     private var attemptedAutoLogin: Boolean = false
@@ -66,12 +69,17 @@ class MainActivity : AppCompatActivity() {
         prefillSavedCredentials()
 
         btnLogin.setOnClickListener {
-            val rawUrl = etErpUrl.text.toString().trim().trimEnd('/')
+            val enteredUrl = etErpUrl.text.toString().trim()
+            val baseUrl = normalizeAllowedUrl(enteredUrl)
             val user = etUsername.text.toString().trim()
             val pass = etPassword.text.toString()
 
-            if (!rawUrl.startsWith("https://") || !Patterns.WEB_URL.matcher(rawUrl).matches()) {
-                Toast.makeText(this, "يرجى إدخال رابط HTTPS صحيح لنظام ERPNext", Toast.LENGTH_SHORT).show()
+            if (baseUrl == null) {
+                Toast.makeText(
+                    this,
+                    "أدخل عنوان الخادم 82.114.181.150 مع المنفذ، مثل 82.114.181.150:4480",
+                    Toast.LENGTH_LONG
+                ).show()
                 return@setOnClickListener
             }
             if (user.isBlank() || pass.isBlank()) {
@@ -80,10 +88,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (cbConsent.isChecked) {
-                store.saveWithConsent(true, rawUrl, user, pass)
+                store.saveWithConsent(true, baseUrl, user, pass)
             }
 
-            openErpNext(rawUrl, user, pass)
+            openErpNext(baseUrl, user, pass)
         }
 
         tvClearData.setOnClickListener {
@@ -98,9 +106,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvBackToLogin.setOnClickListener {
+            erpWebView.stopLoading()
             webContainer.visibility = View.GONE
             loginContainer.visibility = View.VISIBLE
-            erpWebView.stopLoading()
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -115,6 +123,37 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    /** Adds HTTP when omitted and permits only the configured static IP and valid ports. */
+    private fun normalizeAllowedUrl(input: String): String? {
+        if (input.isBlank()) return null
+
+        val candidate = if (input.contains("://")) input else "http://$input"
+        val uri = try {
+            Uri.parse(candidate)
+        } catch (_: Exception) {
+            return null
+        }
+
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme != "http" && scheme != "https") return null
+        if (!uri.host.equals(ALLOWED_HOST, ignoreCase = true)) return null
+        if (uri.userInfo != null) return null
+        if (uri.port != -1 && uri.port !in 1..65535) return null
+
+        return uri.toString().trimEnd('/').ifBlank { "$scheme://$ALLOWED_HOST" }
+    }
+
+    private fun isAllowedHost(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val uri = try {
+            Uri.parse(url)
+        } catch (_: Exception) {
+            return false
+        }
+        return (uri.scheme == "http" || uri.scheme == "https") &&
+            uri.host.equals(ALLOWED_HOST, ignoreCase = true)
     }
 
     private fun prefillSavedCredentials() {
@@ -154,13 +193,34 @@ class MainActivity : AppCompatActivity() {
         }
 
         erpWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                if (request?.isForMainFrame == true && !isAllowedHost(request.url.toString())) {
+                    Toast.makeText(this@MainActivity, "تم منع الانتقال إلى خادم غير معتمد", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                return false
+            }
+
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (!isAllowedHost(url)) {
+                    Toast.makeText(this@MainActivity, "تم منع الانتقال إلى خادم غير معتمد", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                return false
+            }
+
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                if (!isAllowedHost(url)) {
+                    view?.stopLoading()
+                    return
+                }
                 progressBar.visibility = View.VISIBLE
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
-                if (url != null && url.contains("/login") && !attemptedAutoLogin && pendingUser.isNotBlank()) {
+                if (isAllowedHost(url) && url!!.contains("/login") && !attemptedAutoLogin && pendingUser.isNotBlank()) {
                     attemptedAutoLogin = true
                     injectErpNext15Login(view, pendingUser, pendingPass)
                 }
@@ -174,7 +234,7 @@ class MainActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true) {
                     Toast.makeText(
                         this@MainActivity,
-                        "تعذر الاتصال بخادم ERPNext، تحقق من الإنترنت أو الرابط",
+                        "تعذر الاتصال بالخادم، تحقق من الإنترنت أو المنفذ",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -183,14 +243,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openErpNext(baseUrl: String, username: String, password: String) {
-        activeBaseUrl = baseUrl
         pendingUser = username
         pendingPass = password
         attemptedAutoLogin = false
 
         loginContainer.visibility = View.GONE
         webContainer.visibility = View.VISIBLE
-        erpWebView.loadUrl("$baseUrl/app")
+        val destination = if (baseUrl.endsWith("/app")) baseUrl else "$baseUrl/app"
+        erpWebView.loadUrl(destination)
     }
 
     private fun injectErpNext15Login(view: WebView?, username: String, password: String) {
