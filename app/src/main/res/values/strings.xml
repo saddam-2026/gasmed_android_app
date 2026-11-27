@@ -1,16 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">بوابة ERPNext 15</string>
+    <string name="app_name">بوابة الهيئة</string>
     <string name="company_name">الهيئة العامة لتنمية المشاريع الصغيرة والأصغر</string>
-    <string name="subtitle">نظام الهيئة - ERPNext 15</string>
-    <string name="login_heading">تسجيل الدخول</string>
-    <string name="login_hint">أدخل عنوان الخادم وبيانات حسابك للمتابعة</string>
-    <string name="hint_url">82.114.181.150:4480</string>
+    <string name="subtitle">نظام الهيئة الرقمي</string>
+    <string name="hint_url">عنوان الخادم</string>
     <string name="hint_username">اسم المستخدم أو البريد الإلكتروني</string>
     <string name="hint_password">كلمة المرور</string>
-    <string name="consent_text">أوافق على حفظ رابط النظام واسم المستخدم وكلمة المرور بشكل مشفّر على هذا الجهاز</string>
-    <string name="server_security_note">الاتصال بالخادم يتم عبر HTTP غير مشفّر. استخدمه على شبكة موثوقة فقط.</string>
+    <string name="consent_text">حفظ الحساب بعد نجاح الدخول</string>
+    <string name="server_security_note">الاتصال باستخدام HTTP غير مشفّر. يُنصح بتشغيل الخادم داخل شبكة موثوقة.</string>
     <string name="btn_login">دخول إلى النظام</string>
-    <string name="btn_clear">مسح البيانات المحفوظة</string>
+    <string name="btn_clear">مسح الحسابات والبيانات المحفوظة</string>
     <string name="btn_logout">تغيير الحساب / خروج</string>
 </resources>

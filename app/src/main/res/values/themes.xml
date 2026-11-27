@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.ERPNextApp" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="colorPrimary">@color/brand_deep</item>
+        <item name="colorPrimary">#185974</item>
         <item name="colorPrimaryVariant">#12475C</item>
-        <item name="colorSecondary">@color/brand_accent</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorAccent">@color/brand_accent</item>
+        <item name="colorSecondary">#27AEB9</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="android:statusBarColor">#12475C</item>
-        <item name="android:navigationBarColor">@color/screen_background</item>
+        <item name="android:navigationBarColor">#F2F7F8</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">sans-serif</item>
     </style>
 </resources>
