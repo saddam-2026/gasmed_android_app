@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity() {
             "u.dispatchEvent(new Event('input', { bubbles: true }));" +
             "p.dispatchEvent(new Event('input', { bubbles: true }));" +
             "setTimeout(function() {" +
-            "var btn = form.querySelector('button[type="submit"]');" +
+            "var btn = form.querySelector(\"button[type='submit']\");" +
             "if (btn) btn.click();" +
             "}, 300);" +
             "}" +
