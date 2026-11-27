@@ -1,7 +1,6 @@
 package com.company.erpnext
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -23,16 +22,15 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ALLOWED_HOST = "82.114.181.150"
-        private val ALLOWED_PORTS = setOf(80, 443, 4480, 777)
     }
 
     private lateinit var store: SecureCredentialsStore
@@ -42,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
 
     private lateinit var urlLayout: TextInputLayout
-    private lateinit var urlInput: TextInputEditText
+    private lateinit var urlInput: MaterialAutoCompleteTextView
     private lateinit var usernameInput: TextInputEditText
     private lateinit var passwordInput: TextInputEditText
     private lateinit var saveSwitch: SwitchMaterial
@@ -81,7 +79,7 @@ class MainActivity : AppCompatActivity() {
             val pass = passwordInput.text.toString()
 
             if (baseUrl == null) {
-                urlLayout.error = "أدخل عنوانًا صحيحًا على: $ALLOWED_HOST"
+                urlLayout.error = "أدخل عنوانًا صحيحًا على: $ALLOWED_HOST مع المنفذ المطلوب"
                 Toast.makeText(this, "يرجى إدخال عنوان الخادم الصحيح", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
@@ -142,27 +140,26 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupSavedProfiles() {
         val profiles = store.loadProfiles()
-        if (profiles.isEmpty()) return
-
-        val labels = profiles.map { it.url }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, labels.distinct())
-        urlLayout.editText?.setAdapter(adapter)
-
-        urlLayout.editText?.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus && labels.isNotEmpty()) (urlLayout.editText as? android.widget.AutoCompleteTextView)?.showDropDown()
+        val labels = profiles.map { it.url }.distinct()
+        val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, labels)
+        urlInput.setAdapter(adapter)
+        urlInput.setOnClickListener {
+            if (labels.isNotEmpty()) urlInput.showDropDown()
         }
-
-        (urlLayout.editText as? android.widget.AutoCompleteTextView)?.setOnItemClickListener { _, _, position, _ ->
-            val url = labels.distinct().getOrNull(position) ?: return@setOnItemClickListener
-            val profile = profiles.firstOrNull { it.url == url } ?: return@setOnItemClickListener
+        urlInput.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && labels.isNotEmpty()) urlInput.showDropDown()
+        }
+        urlInput.setOnItemClickListener { _, _, position, _ ->
+            val selectedUrl = labels.getOrNull(position) ?: return@setOnItemClickListener
+            val profile = profiles.firstOrNull { it.url == selectedUrl } ?: return@setOnItemClickListener
             urlInput.setText(profile.url)
             usernameInput.setText(profile.username)
             passwordInput.setText(profile.password)
             saveSwitch.isChecked = true
         }
 
-        val last = profiles.first()
-        if (urlInput.text.isNullOrBlank()) {
+        val last = profiles.firstOrNull()
+        if (last != null && urlInput.text.isNullOrBlank()) {
             urlInput.setText(last.url)
             usernameInput.setText(last.username)
             passwordInput.setText(last.password)
@@ -176,21 +173,17 @@ class MainActivity : AppCompatActivity() {
         val uri = try { Uri.parse(candidate) } catch (_: Exception) { return null }
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
-        if (!uri.host.equals(ALLOWED_HOST, ignoreCase = true)) return null
-        if (uri.userInfo != null) return null
-
-        val port = uri.port
-        if (port != -1 && port !in ALLOWED_PORTS) return null
+        if (!uri.host.equals(ALLOWED_HOST, ignoreCase = true) || uri.userInfo != null) return null
+        if (uri.port != -1 && uri.port !in 1..65535) return null
         return uri.toString().trimEnd('/').ifBlank { "$scheme://$ALLOWED_HOST" }
     }
 
     private fun isAllowedHost(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         val uri = try { Uri.parse(url) } catch (_: Exception) { return false }
-        val port = uri.port
-        val portAllowed = port == -1 || port in ALLOWED_PORTS
         return (uri.scheme == "http" || uri.scheme == "https") &&
-            uri.host.equals(ALLOWED_HOST, ignoreCase = true) && portAllowed
+            uri.host.equals(ALLOWED_HOST, ignoreCase = true) &&
+            (uri.port == -1 || uri.port in 1..65535)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -253,12 +246,9 @@ class MainActivity : AppCompatActivity() {
                         url.contains("/desk", ignoreCase = true)
                     if (arrivedInApp && pendingUser.isNotBlank() && !loginSucceeded) {
                         loginSucceeded = true
-                        val consented = saveSwitch.isChecked
-                        if (consented) {
-                            val urlBase = erpWebView.originalUrl?.let { original ->
-                                normalizeAllowedUrl(original)
-                            } ?: url.substringBefore("/app")
-                            store.saveProfile(urlBase, pendingUser, pendingPass)
+                        if (saveSwitch.isChecked) {
+                            val baseUrl = normalizeAllowedUrl(urlInput.text.toString().trim())
+                            if (baseUrl != null) store.saveProfile(baseUrl, pendingUser, pendingPass)
                         }
                     }
                 }
