@@ -14,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -31,6 +32,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ALLOWED_HOST = "82.114.181.150"
+        private const val ASSISTANT_URL = "https://udify.app/chat/u5xXturajzDCP1F5"
+        private const val ASSISTANT_HOST = "udify.app"
     }
 
     private lateinit var store: SecureCredentialsStore
@@ -49,6 +52,9 @@ class MainActivity : AppCompatActivity() {
     private var pendingPass: String = ""
     private var attemptedAutoLogin = false
     private var loginSucceeded = false
+    private var assistantMode = false
+    private var assistantReturnUrl: String? = null
+    private var assistantReturnToLogin = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,9 +75,14 @@ class MainActivity : AppCompatActivity() {
         val btnLogin: Button = findViewById(R.id.btnLogin)
         val tvClearData: TextView = findViewById(R.id.tvClearData)
         val tvBackToLogin: TextView = findViewById(R.id.tvBackToLogin)
+        val btnAssistant: ImageButton = findViewById(R.id.btnAssistant)
+        val btnAssistantLogin: ImageButton = findViewById(R.id.btnAssistantLogin)
 
         configureOptimizedWebView()
         setupSavedProfiles()
+
+        btnAssistant.setOnClickListener { openAssistant(fromLogin = false) }
+        btnAssistantLogin.setOnClickListener { openAssistant(fromLogin = true) }
 
         btnLogin.setOnClickListener {
             val baseUrl = normalizeAllowedUrl(urlInput.text.toString().trim())
@@ -106,18 +117,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvBackToLogin.setOnClickListener {
-            erpWebView.stopLoading()
-            webContainer.visibility = View.GONE
-            loginContainer.visibility = View.VISIBLE
-            pendingUser = ""
-            pendingPass = ""
-            loginSucceeded = false
-            setupSavedProfiles()
+            if (assistantMode) {
+                closeAssistant()
+            } else {
+                erpWebView.stopLoading()
+                webContainer.visibility = View.GONE
+                loginContainer.visibility = View.VISIBLE
+                pendingUser = ""
+                pendingPass = ""
+                loginSucceeded = false
+                setupSavedProfiles()
+            }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webContainer.visibility == View.VISIBLE && erpWebView.canGoBack()) {
+                if (assistantMode) {
+                    closeAssistant()
+                } else if (webContainer.visibility == View.VISIBLE && erpWebView.canGoBack()) {
                     erpWebView.goBack()
                 } else if (webContainer.visibility == View.VISIBLE) {
                     webContainer.visibility = View.GONE
@@ -136,6 +153,31 @@ class MainActivity : AppCompatActivity() {
             saveSwitch.isChecked = true
             openErpNext(lastProfile.url, lastProfile.username, lastProfile.password, true)
         }
+    }
+
+    private fun openAssistant(fromLogin: Boolean) {
+        assistantReturnToLogin = fromLogin
+        assistantReturnUrl = if (fromLogin) null else erpWebView.url
+        assistantMode = true
+        loginContainer.visibility = View.GONE
+        webContainer.visibility = View.VISIBLE
+        erpWebView.loadUrl(ASSISTANT_URL)
+    }
+
+    private fun closeAssistant() {
+        assistantMode = false
+        erpWebView.stopLoading()
+        val returnUrl = assistantReturnUrl
+        assistantReturnUrl = null
+
+        if (assistantReturnToLogin || returnUrl.isNullOrBlank()) {
+            webContainer.visibility = View.GONE
+            loginContainer.visibility = View.VISIBLE
+        } else {
+            webContainer.visibility = View.VISIBLE
+            erpWebView.loadUrl(returnUrl)
+        }
+        assistantReturnToLogin = false
     }
 
     private fun setupSavedProfiles() {
@@ -181,9 +223,17 @@ class MainActivity : AppCompatActivity() {
     private fun isAllowedHost(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         val uri = try { Uri.parse(url) } catch (_: Exception) { return false }
-        return (uri.scheme == "http" || uri.scheme == "https") &&
-            uri.host.equals(ALLOWED_HOST, ignoreCase = true) &&
-            (uri.port == -1 || uri.port in 1..65535)
+        val isWebUrl = uri.scheme == "http" || uri.scheme == "https"
+        val validPort = uri.port == -1 || uri.port in 1..65535
+        return isWebUrl && validPort &&
+            (uri.host.equals(ALLOWED_HOST, ignoreCase = true) ||
+                (uri.scheme == "https" && uri.host.equals(ASSISTANT_HOST, ignoreCase = true)))
+    }
+
+    private fun isErpHost(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val uri = try { Uri.parse(url) } catch (_: Exception) { return false }
+        return uri.host.equals(ALLOWED_HOST, ignoreCase = true)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -217,7 +267,7 @@ class MainActivity : AppCompatActivity() {
         erpWebView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 if (request?.isForMainFrame == true && !isAllowedHost(request.url.toString())) {
-                    Toast.makeText(this@MainActivity, "تم منع الانتقال إلى خادم غير معتمد", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "تم منع الانتقال إلى موقع غير معتمد", Toast.LENGTH_SHORT).show()
                     return true
                 }
                 return false
@@ -233,7 +283,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
-                if (url == null || !isAllowedHost(url)) return
+                if (url == null || !isErpHost(url)) return
 
                 val isLoginPage = url.contains("/login", ignoreCase = true)
                 if (isLoginPage) {
@@ -267,6 +317,7 @@ class MainActivity : AppCompatActivity() {
         pendingPass = password
         attemptedAutoLogin = false
         loginSucceeded = false
+        assistantMode = false
         saveSwitch.isChecked = saveOnSuccess
 
         loginContainer.visibility = View.GONE
