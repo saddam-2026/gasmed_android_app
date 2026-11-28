@@ -189,7 +189,7 @@
                             android:id="@+id/saveCredentialsSwitch"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            app:thumbTint="@color/white"
+                            app:thumbTint="@color/switch_thumb"
                             app:trackTint="@color/switch_track" />
                     </LinearLayout>
 
@@ -217,16 +217,6 @@
                         android:textSize="13sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:text="@string/server_security_note"
-                android:textColor="#706F6F"
-                android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>
 
