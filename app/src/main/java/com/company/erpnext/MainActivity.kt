@@ -16,11 +16,13 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -74,15 +76,16 @@ class MainActivity : AppCompatActivity() {
 
         val btnLogin: Button = findViewById(R.id.btnLogin)
         val tvClearData: TextView = findViewById(R.id.tvClearData)
-        val tvBackToLogin: TextView = findViewById(R.id.tvBackToLogin)
         val btnAssistant: ImageButton = findViewById(R.id.btnAssistant)
         val btnAssistantLogin: ImageButton = findViewById(R.id.btnAssistantLogin)
+        val btnAppMenu: ImageButton = findViewById(R.id.btnAppMenu)
 
         configureOptimizedWebView()
         setupSavedProfiles()
 
         btnAssistant.setOnClickListener { openAssistant(fromLogin = false) }
         btnAssistantLogin.setOnClickListener { openAssistant(fromLogin = true) }
+        btnAppMenu.setOnClickListener { showAppMenu(it) }
 
         btnLogin.setOnClickListener {
             val baseUrl = normalizeAllowedUrl(urlInput.text.toString().trim())
@@ -106,28 +109,8 @@ class MainActivity : AppCompatActivity() {
 
         tvClearData.setOnClickListener {
             store.clearAll()
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-            urlInput.setText("")
-            usernameInput.setText("")
-            passwordInput.setText("")
-            saveSwitch.isChecked = false
-            setupSavedProfiles()
+            clearCookiesAndReturnToLogin()
             Toast.makeText(this, "تم مسح الحسابات والبيانات المحفوظة", Toast.LENGTH_SHORT).show()
-        }
-
-        tvBackToLogin.setOnClickListener {
-            if (assistantMode) {
-                closeAssistant()
-            } else {
-                erpWebView.stopLoading()
-                webContainer.visibility = View.GONE
-                loginContainer.visibility = View.VISIBLE
-                pendingUser = ""
-                pendingPass = ""
-                loginSucceeded = false
-                setupSavedProfiles()
-            }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -153,6 +136,73 @@ class MainActivity : AppCompatActivity() {
             saveSwitch.isChecked = true
             openErpNext(lastProfile.url, lastProfile.username, lastProfile.password, true)
         }
+    }
+
+    private fun showAppMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.apply {
+            add(0, 1, 0, getString(R.string.btn_logout))
+            add(0, 2, 1, getString(R.string.menu_refresh))
+            add(0, 3, 2, getString(R.string.menu_about_us))
+            add(0, 4, 3, getString(R.string.menu_about_app))
+        }
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> logout()
+                2 -> refreshCurrentPage()
+                3 -> showAboutUs()
+                4 -> showAboutApp()
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun logout() {
+        if (assistantMode) closeAssistant()
+        clearCookiesAndReturnToLogin()
+    }
+
+    private fun clearCookiesAndReturnToLogin() {
+        erpWebView.stopLoading()
+        CookieManager.getInstance().removeAllCookies(null)
+        CookieManager.getInstance().flush()
+        webContainer.visibility = View.GONE
+        loginContainer.visibility = View.VISIBLE
+        pendingUser = ""
+        pendingPass = ""
+        loginSucceeded = false
+        attemptedAutoLogin = false
+        urlInput.setText("")
+        usernameInput.setText("")
+        passwordInput.setText("")
+        saveSwitch.isChecked = false
+        setupSavedProfiles()
+    }
+
+    private fun refreshCurrentPage() {
+        if (assistantMode) {
+            erpWebView.reload()
+        } else if (webContainer.visibility == View.VISIBLE) {
+            erpWebView.reload()
+            Toast.makeText(this, getString(R.string.menu_refresh), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showAboutUs() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.menu_about_us))
+            .setMessage(getString(R.string.company_name))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showAboutApp() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.about_app_title))
+            .setMessage(getString(R.string.about_app_message))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun openAssistant(fromLogin: Boolean) {
