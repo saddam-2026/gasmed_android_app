@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">بوابة الهيئة</string>
+    <string name="app_name">GASMED</string>
     <string name="company_name">الهيئة العامة لتنمية المشاريع الصغيرة والأصغر</string>
     <string name="subtitle">نظام الهيئة الرقمي</string>
     <string name="hint_url">عنوان الخادم</string>
@@ -16,10 +16,10 @@
     <string name="menu_about_app">حول البرنامج</string>
     <string name="app_menu_description">قائمة التطبيق</string>
     <string name="about_app_title">حول البرنامج</string>
-    <string name="about_app_message">بوابة الهيئة
+    <string name="about_app_message">GASMED
 اسم الشركة: الهيئة العامة لتنمية المشاريع الصغيرة والأصغر
 رقم الإصدار: 1.1.0 (2)</string>
     <string name="connection_error_title">عذرًا، تعذّر الوصول إلى النظام</string>
-    <string name="connection_error_message">يرجى التأكد من اتصالك بالإنترنت، ثم المحاولة مرة أخرى. إذا استمرت المشكلة، فقد يكون نظام الهيئة غير متاح مؤقتًا.</string>
+    <string name="connection_error_message">يرجى التأكد من اتصالك بالإنترنت، ثم المحاولة مرة أخرى.</string>
     <string name="connection_retry">إعادة المحاولة</string>
 </resources>
