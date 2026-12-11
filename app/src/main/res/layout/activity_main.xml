@@ -229,29 +229,37 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="42dp"
             android:background="#185974"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
+            android:paddingHorizontal="8dp">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription="@string/company_name"
+                android:scaleType="fitCenter"
+                android:src="@drawable/gasmed_logo" />
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/company_name"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/btnAssistant"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/assistant_button_description"
-                android:padding="10dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_robot_assistant"
                 android:tint="#FFFFFF" />
 
@@ -259,11 +267,28 @@
                 android:id="@+id/tvBackToLogin"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:padding="10dp"
+                android:padding="8dp"
                 android:text="@string/btn_logout"
                 android:textColor="#D9F0F1"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
+
+        <HorizontalScrollView
+            android:id="@+id/tabScroll"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:background="#E5EEF1"
+            android:fillViewport="false"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/tabList"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <ProgressBar
             android:id="@+id/progressBar"
@@ -274,8 +299,8 @@
             android:progressTint="#27AEB9"
             android:visibility="gone" />
 
-        <WebView
-            android:id="@+id/erpWebView"
+        <FrameLayout
+            android:id="@+id/webContentContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
     </LinearLayout>
