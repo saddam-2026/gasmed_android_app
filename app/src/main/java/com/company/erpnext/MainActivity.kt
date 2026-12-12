@@ -16,11 +16,13 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -41,6 +43,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webContainer: LinearLayout
     private lateinit var erpWebView: WebView
     private lateinit var progressBar: ProgressBar
+    private lateinit var connectionErrorView: LinearLayout
+    private var retryUrl: String? = null
 
     private lateinit var urlLayout: TextInputLayout
     private lateinit var urlInput: MaterialAutoCompleteTextView
@@ -66,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         webContainer = findViewById(R.id.webContainer)
         erpWebView = findViewById(R.id.erpWebView)
         progressBar = findViewById(R.id.progressBar)
+        connectionErrorView = findViewById(R.id.connectionErrorView)
         urlLayout = findViewById(R.id.urlLayout)
         urlInput = findViewById(R.id.etErpUrl)
         usernameInput = findViewById(R.id.etUsername)
@@ -74,15 +79,18 @@ class MainActivity : AppCompatActivity() {
 
         val btnLogin: Button = findViewById(R.id.btnLogin)
         val tvClearData: TextView = findViewById(R.id.tvClearData)
-        val tvBackToLogin: TextView = findViewById(R.id.tvBackToLogin)
         val btnAssistant: ImageButton = findViewById(R.id.btnAssistant)
         val btnAssistantLogin: ImageButton = findViewById(R.id.btnAssistantLogin)
+        val btnAppMenu: ImageButton = findViewById(R.id.btnAppMenu)
+        val btnRetryConnection: Button = findViewById(R.id.btnRetryConnection)
 
         configureOptimizedWebView()
         setupSavedProfiles()
 
         btnAssistant.setOnClickListener { openAssistant(fromLogin = false) }
         btnAssistantLogin.setOnClickListener { openAssistant(fromLogin = true) }
+        btnAppMenu.setOnClickListener { showAppMenu(it) }
+        btnRetryConnection.setOnClickListener { retryConnection() }
 
         btnLogin.setOnClickListener {
             val baseUrl = normalizeAllowedUrl(urlInput.text.toString().trim())
@@ -106,33 +114,16 @@ class MainActivity : AppCompatActivity() {
 
         tvClearData.setOnClickListener {
             store.clearAll()
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-            urlInput.setText("")
-            usernameInput.setText("")
-            passwordInput.setText("")
-            saveSwitch.isChecked = false
-            setupSavedProfiles()
+            clearCookiesAndReturnToLogin()
             Toast.makeText(this, "تم مسح الحسابات والبيانات المحفوظة", Toast.LENGTH_SHORT).show()
-        }
-
-        tvBackToLogin.setOnClickListener {
-            if (assistantMode) {
-                closeAssistant()
-            } else {
-                erpWebView.stopLoading()
-                webContainer.visibility = View.GONE
-                loginContainer.visibility = View.VISIBLE
-                pendingUser = ""
-                pendingPass = ""
-                loginSucceeded = false
-                setupSavedProfiles()
-            }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (assistantMode) {
+                if (connectionErrorView.visibility == View.VISIBLE && webContainer.visibility == View.VISIBLE) {
+                    webContainer.visibility = View.GONE
+                    loginContainer.visibility = View.VISIBLE
+                } else if (assistantMode) {
                     closeAssistant()
                 } else if (webContainer.visibility == View.VISIBLE && erpWebView.canGoBack()) {
                     erpWebView.goBack()
@@ -155,10 +146,101 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showAppMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.apply {
+            add(0, 1, 0, getString(R.string.btn_logout))
+            add(0, 2, 1, getString(R.string.menu_refresh))
+            add(0, 3, 2, getString(R.string.menu_about_us))
+            add(0, 4, 3, getString(R.string.menu_about_app))
+        }
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> logout()
+                2 -> refreshCurrentPage()
+                3 -> showAboutUs()
+                4 -> showAboutApp()
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun logout() {
+        if (assistantMode) closeAssistant()
+        clearCookiesAndReturnToLogin()
+    }
+
+    private fun clearCookiesAndReturnToLogin() {
+        erpWebView.stopLoading()
+        CookieManager.getInstance().removeAllCookies(null)
+        CookieManager.getInstance().flush()
+        connectionErrorView.visibility = View.GONE
+        webContainer.visibility = View.GONE
+        loginContainer.visibility = View.VISIBLE
+        retryUrl = null
+        pendingUser = ""
+        pendingPass = ""
+        loginSucceeded = false
+        attemptedAutoLogin = false
+        urlInput.setText("")
+        usernameInput.setText("")
+        passwordInput.setText("")
+        saveSwitch.isChecked = false
+        setupSavedProfiles()
+    }
+
+    private fun refreshCurrentPage() {
+        if (assistantMode) {
+            erpWebView.reload()
+        } else if (webContainer.visibility == View.VISIBLE) {
+            erpWebView.reload()
+            Toast.makeText(this, getString(R.string.menu_refresh), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun retryConnection() {
+        val targetUrl = retryUrl?.takeIf { isAllowedHost(it) } ?: erpWebView.url
+        if (targetUrl.isNullOrBlank() || !isAllowedHost(targetUrl)) {
+            connectionErrorView.visibility = View.GONE
+            webContainer.visibility = View.GONE
+            loginContainer.visibility = View.VISIBLE
+            return
+        }
+        connectionErrorView.visibility = View.GONE
+        erpWebView.visibility = View.VISIBLE
+        erpWebView.loadUrl(targetUrl)
+    }
+
+    private fun showConnectionError(failedUrl: String?) {
+        retryUrl = failedUrl?.takeIf { isAllowedHost(it) } ?: erpWebView.url
+        progressBar.visibility = View.GONE
+        erpWebView.visibility = View.GONE
+        connectionErrorView.visibility = View.VISIBLE
+    }
+
+    private fun showAboutUs() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.menu_about_us))
+            .setMessage(getString(R.string.company_name))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showAboutApp() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.about_app_title))
+            .setMessage(getString(R.string.about_app_message))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun openAssistant(fromLogin: Boolean) {
         assistantReturnToLogin = fromLogin
         assistantReturnUrl = if (fromLogin) null else erpWebView.url
         assistantMode = true
+        connectionErrorView.visibility = View.GONE
+        erpWebView.visibility = View.VISIBLE
         loginContainer.visibility = View.GONE
         webContainer.visibility = View.VISIBLE
         erpWebView.loadUrl(ASSISTANT_URL)
@@ -174,6 +256,8 @@ class MainActivity : AppCompatActivity() {
             webContainer.visibility = View.GONE
             loginContainer.visibility = View.VISIBLE
         } else {
+            connectionErrorView.visibility = View.GONE
+            erpWebView.visibility = View.VISIBLE
             webContainer.visibility = View.VISIBLE
             erpWebView.loadUrl(returnUrl)
         }
@@ -278,6 +362,8 @@ class MainActivity : AppCompatActivity() {
                     view?.stopLoading()
                     return
                 }
+                connectionErrorView.visibility = View.GONE
+                view?.visibility = View.VISIBLE
                 progressBar.visibility = View.VISIBLE
             }
 
@@ -306,7 +392,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                 if (request?.isForMainFrame == true) {
-                    Toast.makeText(this@MainActivity, "تعذر الاتصال بالخادم، تحقق من الإنترنت والمنفذ", Toast.LENGTH_LONG).show()
+                    showConnectionError(request.url.toString())
                 }
             }
         }
@@ -318,12 +404,14 @@ class MainActivity : AppCompatActivity() {
         attemptedAutoLogin = false
         loginSucceeded = false
         assistantMode = false
+        retryUrl = if (baseUrl.contains("/app")) baseUrl else "$baseUrl/app"
         saveSwitch.isChecked = saveOnSuccess
 
+        connectionErrorView.visibility = View.GONE
+        erpWebView.visibility = View.VISIBLE
         loginContainer.visibility = View.GONE
         webContainer.visibility = View.VISIBLE
-        val destination = if (baseUrl.contains("/app")) baseUrl else "$baseUrl/app"
-        erpWebView.loadUrl(destination)
+        erpWebView.loadUrl(retryUrl!!)
     }
 
     private fun injectErpNextLogin(view: WebView?, username: String, password: String) {
