@@ -245,6 +245,15 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_logo_circle"
+                android:contentDescription="@string/company_name"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/gasmed_logo" />
+
             <ImageButton
                 android:id="@+id/btnAssistant"
                 android:layout_width="44dp"

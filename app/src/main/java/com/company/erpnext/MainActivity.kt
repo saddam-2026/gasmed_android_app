@@ -1,9 +1,13 @@
 package com.company.erpnext
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -12,6 +16,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.URLUtil
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageButton
@@ -22,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -36,6 +42,7 @@ class MainActivity : AppCompatActivity() {
         private const val ALLOWED_HOST = "82.114.181.150"
         private const val ASSISTANT_URL = "https://udify.app/chat/u5xXturajzDCP1F5"
         private const val ASSISTANT_HOST = "udify.app"
+        private const val DOWNLOAD_PERMISSION_REQUEST = 1001
     }
 
     private lateinit var store: SecureCredentialsStore
@@ -59,6 +66,14 @@ class MainActivity : AppCompatActivity() {
     private var assistantMode = false
     private var assistantReturnUrl: String? = null
     private var assistantReturnToLogin = false
+    private var pendingDownload: PendingDownload? = null
+
+    private data class PendingDownload(
+        val url: String,
+        val userAgent: String?,
+        val mimeType: String?,
+        val contentDisposition: String?
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +168,7 @@ class MainActivity : AppCompatActivity() {
             add(0, 2, 1, getString(R.string.menu_refresh))
             add(0, 3, 2, getString(R.string.menu_about_us))
             add(0, 4, 3, getString(R.string.menu_about_app))
+            add(0, 5, 4, getString(R.string.menu_download_attachment))
         }
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -160,6 +176,7 @@ class MainActivity : AppCompatActivity() {
                 2 -> refreshCurrentPage()
                 3 -> showAboutUs()
                 4 -> showAboutApp()
+                5 -> confirmAttachmentDownload(erpWebView.url, erpWebView.settings.userAgentString, null)
             }
             true
         }
@@ -233,6 +250,97 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.about_app_message))
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    private fun confirmAttachmentDownload(url: String?, userAgent: String?, mimeType: String?) {
+        if (url.isNullOrBlank() || !isAllowedHost(url)) {
+            Toast.makeText(this, R.string.download_invalid_url, Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.download_attachment_title)
+            .setMessage(R.string.download_attachment_prompt)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.download_attachment_action) { _, _ ->
+                downloadAttachment(url, userAgent, mimeType, null)
+            }
+            .show()
+    }
+
+    private fun downloadAttachment(
+        url: String,
+        userAgent: String?,
+        mimeType: String?,
+        contentDisposition: String?
+    ) {
+        if (!isAllowedHost(url)) {
+            Toast.makeText(this, R.string.download_invalid_url, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val download = PendingDownload(url, userAgent, mimeType, contentDisposition)
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = download
+            requestPermissions(
+                arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                DOWNLOAD_PERMISSION_REQUEST
+            )
+            return
+        }
+        enqueueDownload(download)
+    }
+
+    private fun enqueueDownload(download: PendingDownload) {
+        val fileName = URLUtil.guessFileName(
+            download.url,
+            download.contentDisposition,
+            download.mimeType
+        ).substringAfterLast('/').substringAfterLast('\\')
+            .filterNot { it.isISOControl() }
+            .takeIf { it.isNotBlank() && it != "." && it != ".." }
+            ?: "attachment"
+        try {
+            val request = DownloadManager.Request(Uri.parse(download.url))
+                .setTitle(fileName)
+                .setDescription(getString(R.string.download_attachment_title))
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+            if (!download.mimeType.isNullOrBlank()) request.setMimeType(download.mimeType)
+            if (!download.userAgent.isNullOrBlank()) {
+                request.addRequestHeader("User-Agent", download.userAgent)
+            }
+            CookieManager.getInstance().getCookie(download.url)?.let {
+                request.addRequestHeader("Cookie", it)
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            if (manager.enqueue(request) == -1L) {
+                Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show()
+                return
+            }
+            Toast.makeText(this, R.string.download_started, Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show()
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != DOWNLOAD_PERMISSION_REQUEST) return
+        val download = pendingDownload
+        pendingDownload = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && download != null) {
+            enqueueDownload(download)
+        } else {
+            Toast.makeText(this, R.string.download_permission_required, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openAssistant(fromLogin: Boolean) {
@@ -341,6 +449,25 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
+        erpWebView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            downloadAttachment(url, userAgent, mimeType, contentDisposition)
+        }
+        erpWebView.setOnLongClickListener {
+            val hit = erpWebView.hitTestResult
+            if (hit.type == WebView.HitTestResult.IMAGE_TYPE ||
+                hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+            ) {
+                confirmAttachmentDownload(
+                    hit.extra,
+                    erpWebView.settings.userAgentString,
+                    "image/*"
+                )
+                true
+            } else {
+                false
+            }
+        }
+
         erpWebView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
@@ -371,6 +498,7 @@ class MainActivity : AppCompatActivity() {
                 progressBar.visibility = View.GONE
                 if (url == null || !isErpHost(url)) return
 
+                applyPreferredFont(view)
                 val isLoginPage = url.contains("/login", ignoreCase = true)
                 if (isLoginPage) {
                     if (!attemptedAutoLogin && pendingUser.isNotBlank()) {
@@ -396,6 +524,26 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun applyPreferredFont(view: WebView?) {
+        val css = """
+            body, body *:not(i):not(svg):not([class*='icon']):not([class*='Icon']):not([class*='fa-']) {
+                font-family: Roboto, "Noto Sans Arabic", sans-serif !important;
+            }
+        """.trimIndent()
+        val script = """
+            (function() {
+                var style = document.getElementById('gasmed-preferred-font');
+                if (!style) {
+                    style = document.createElement('style');
+                    style.id = 'gasmed-preferred-font';
+                    document.head.appendChild(style);
+                }
+                style.textContent = ${JSONObject.quote(css)};
+            })();
+        """.trimIndent()
+        view?.evaluateJavascript(script, null)
     }
 
     private fun openErpNext(baseUrl: String, username: String, password: String, saveOnSuccess: Boolean) {

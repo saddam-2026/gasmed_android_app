@@ -12,6 +12,14 @@
     <string name="btn_clear">مسح الحسابات والبيانات المحفوظة</string>
     <string name="btn_logout">تسجيل خروج</string>
     <string name="menu_refresh">تحديث الصفحة</string>
+    <string name="menu_download_attachment">تنزيل المرفق الحالي</string>
+    <string name="download_attachment_title">تنزيل المرفق</string>
+    <string name="download_attachment_prompt">هل تريد حفظ هذا المرفق في مجلد التنزيلات؟</string>
+    <string name="download_attachment_action">تنزيل المرفق</string>
+    <string name="download_started">بدأ تنزيل المرفق. ستجده في مجلد التنزيلات.</string>
+    <string name="download_failed">تعذر بدء تنزيل المرفق.</string>
+    <string name="download_invalid_url">تعذر تنزيل هذا الرابط لأنه ليس مرفقًا معتمدًا.</string>
+    <string name="download_permission_required">يلزم السماح بالوصول إلى مساحة التخزين لتنزيل المرفق.</string>
     <string name="menu_about_us">من نحن</string>
     <string name="menu_about_app">حول البرنامج</string>
     <string name="app_menu_description">قائمة التطبيق</string>
