@@ -54,7 +54,7 @@
                         android:contentDescription="@string/company_name"
                         android:padding="9dp"
                         android:scaleType="fitCenter"
-                        android:src="@drawable/gasmed_emblem" />
+                        android:src="@drawable/gasmed_logo" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -234,16 +234,6 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="12dp">
-
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_logo_circle"
-                android:contentDescription="@string/company_name"
-                android:padding="5dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/gasmed_emblem" />
 
             <TextView
                 android:layout_width="0dp"
