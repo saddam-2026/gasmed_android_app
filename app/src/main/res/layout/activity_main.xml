@@ -54,7 +54,7 @@
                         android:contentDescription="@string/company_name"
                         android:padding="9dp"
                         android:scaleType="fitCenter"
-                        android:src="@drawable/ic_authority_logo_outline" />
+                        android:src="@drawable/gasmed_logo" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -244,15 +244,6 @@
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold" />
-
-                <ImageView
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="4dp"
-                    android:contentDescription="@string/company_name"
-                    android:padding="3dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_authority_logo_outline" />
 
             <ImageButton
                 android:id="@+id/btnAssistant"
